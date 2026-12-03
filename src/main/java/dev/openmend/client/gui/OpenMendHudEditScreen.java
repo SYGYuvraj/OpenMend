@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class OpenMendHudEditScreen extends Screen {
@@ -45,9 +46,11 @@ public final class OpenMendHudEditScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        if (button == 0 && mouseX >= config.hudX && mouseX <= config.hudX + hudWidth
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        double mouseX = event.x();
+        double mouseY = event.y();
+        if (event.button() == 0 && mouseX >= config.hudX && mouseX <= config.hudX + hudWidth
                 && mouseY >= config.hudY && mouseY <= config.hudY + hudHeight) {
             dragging = true;
             dragOffsetX = (int) mouseX - config.hudX;
@@ -58,20 +61,20 @@ public final class OpenMendHudEditScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (dragging && button == 0) {
-            config.hudX = Math.max(0, Math.min(width - hudWidth, (int) mouseX - dragOffsetX));
-            config.hudY = Math.max(0, Math.min(height - hudHeight, (int) mouseY - dragOffsetY));
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (dragging && event.button() == 0) {
+            config.hudX = Math.max(0, Math.min(width - hudWidth, (int) event.x() - dragOffsetX));
+            config.hudY = Math.max(0, Math.min(height - hudHeight, (int) event.y() - dragOffsetY));
             config.save();
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) dragging = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0) dragging = false;
+        return super.mouseReleased(event);
     }
 
     @Override

@@ -3,6 +3,7 @@ package dev.openmend.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.openmend.client.gui.OpenMendConfigScreen;
 import dev.openmend.client.gui.OpenMendHudEditScreen;
+import dev.openmend.client.gui.OpenMendHudOverlay;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
