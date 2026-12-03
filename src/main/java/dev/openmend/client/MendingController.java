@@ -144,6 +144,10 @@ public final class MendingController {
             Arrays.fill(pendingUnequip, false);
             return;
         }
+        if (config.instantSwap) {
+            handleIdleInstant(client, player, config, now);
+            return;
+        }
         if (config.autoReEquip && hasSavedArmor() && allArmorSlotsEmpty(player)) {
             int[] pair = findFirstReEquipPair(player);
             if (pair != null) {
@@ -156,6 +160,79 @@ public final class MendingController {
         if (nextPendingUnequip() < 0 || !player.inventoryMenu.getCarried().isEmpty()) return;
         openInventoryOrContinue(client, player, State.UNEQUIP_OPEN_WAIT,
                 State.UNEQUIP_CLICK, Math.max(40, config.rollInvOpenFlashMs() / 2), now);
+    }
+
+    /** Instant mode: armor moves are sent as inventory clicks in the same tick, with no screen opened. */
+    private static boolean canSwapWithoutScreen(Minecraft client, Player player) {
+        return client.gameMode != null
+                && player.containerMenu == player.inventoryMenu
+                && player.inventoryMenu.getCarried().isEmpty();
+    }
+
+    private static void handleIdleInstant(Minecraft client, Player player, OpenMendConfig config, long now) {
+        if (!canSwapWithoutScreen(client, player)) return;
+        if (config.autoReEquip && hasSavedArmor() && allArmorSlotsEmpty(player)) {
+            if (findFirstReEquipPair(player) != null) {
+                reEquipInstant(client, player, config, now);
+                return;
+            }
+            clearSavedArmor();
+        }
+        if (nextPendingUnequip() >= 0) unequipInstant(client, player, config, now);
+    }
+
+    private static void unequipInstant(Minecraft client, Player player, OpenMendConfig config, long now) {
+        boolean movedAny = false;
+        int index;
+        while ((index = nextPendingUnequip()) >= 0) {
+            ItemStack equipped = player.getItemBySlot(ARMOR_SLOTS[index]);
+            if (!isArmorPiece(index, equipped)) {
+                pendingUnequip[index] = false;
+                continue;
+            }
+            if (!hasEmptyInventorySlot(player)) {
+                if (config.actionBarNotice) message(client, "Inventory full; armor left equipped");
+                state = State.COOLDOWN;
+                stateDeadlineMs = now + 500;
+                return;
+            }
+            pendingUnequip[index] = false;
+            if (config.autoReEquip) savedArmor[index] = equipped.copy();
+            int remaining = equipped.getMaxDamage() - equipped.getDamageValue();
+            String itemName = equipped.getHoverName().getString();
+            client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId,
+                    MENU_ARMOR_SLOTS[index], 0, ClickType.QUICK_MOVE, player);
+            finishedMending[index] = true;
+            movedAny = true;
+            if (config.actionBarNotice) message(client, "Stored " + itemName + " (" + remaining + " durability)");
+        }
+        if (movedAny) {
+            state = State.COOLDOWN;
+            stateDeadlineMs = now + 100;
+        }
+    }
+
+    private static void reEquipInstant(Minecraft client, Player player, OpenMendConfig config, long now) {
+        int[] last = null;
+        for (int attempt = 0; attempt < ARMOR_SLOTS.length; attempt++) {
+            int[] pair = findFirstReEquipPair(player);
+            if (pair == null) break;
+            if (last != null && last[0] == pair[0] && last[1] == pair[1]) break;
+            client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId,
+                    pair[1], 0, ClickType.QUICK_MOVE, player);
+            last = pair;
+        }
+        if (findFirstReEquipPair(player) == null) {
+            if (config.actionBarNotice) message(client, "Re-equipped mended armor set");
+            Arrays.fill(finishedMending, true);
+            clearSavedArmor();
+            suppressMendUntilMs = now + 200;
+            state = State.COOLDOWN;
+            stateDeadlineMs = now + 150;
+        } else {
+            state = State.COOLDOWN;
+            stateDeadlineMs = now + 250;
+        }
     }
 
     private static void handleUnequipClick(Minecraft client, Player player, OpenMendConfig config, long now) {
@@ -487,8 +564,17 @@ public final class MendingController {
             return;
         }
         long now = System.currentTimeMillis();
+        OpenMendConfig config = OpenMendConfig.get();
+        if (config.instantSwap) {
+            if (player.containerMenu == player.inventoryMenu) {
+                reEquipInstant(client, player, config, now);
+            } else {
+                message(client, "Close the open container first");
+            }
+            return;
+        }
         openInventoryOrContinue(client, player, State.RE_EQUIP_OPEN_WAIT,
-                State.RE_EQUIP_CLICK, Math.max(40, OpenMendConfig.get().rollInvOpenFlashMs() / 2), now);
+                State.RE_EQUIP_CLICK, Math.max(40, config.rollInvOpenFlashMs() / 2), now);
     }
 
     private static int findInventoryMatch(Player player, int armorIndex, ItemStack snapshot) {

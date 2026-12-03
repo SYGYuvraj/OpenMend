@@ -29,6 +29,7 @@ public final class OpenMendConfig {
     public int invEquipMaxMs = 160;
     public boolean actionBarNotice = true;
     public boolean autoCapToXp = true;
+    public boolean instantSwap = true;
     public boolean showHud = true;
     public int hudX = 8;
     public int hudY = 8;
@@ -130,6 +131,7 @@ public final class OpenMendConfig {
         invEquipMaxMs = 160;
         actionBarNotice = true;
         autoCapToXp = true;
+        instantSwap = true;
         showHud = true;
         hudX = 8;
         hudY = 8;
