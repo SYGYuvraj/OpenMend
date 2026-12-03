@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "openmend",
+  "version": "${version}",
+  "name": "OpenMend",
+  "description": "Client-side armor mending automation with local-only configuration.",
+  "authors": ["OpenMend contributors"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.openmend.client.OpenMendClient"],
+    "modmenu": ["dev.openmend.client.integration.OpenMendModMenu"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": ">=17.0.0"
+  }
+}
