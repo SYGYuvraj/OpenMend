@@ -1,22 +1,18 @@
-# OpenMend build status
+# OpenMend 1.0.1 build status
 
-- Source project: complete and packaged.
-- Target: Minecraft 1.21.11, Fabric Loader 0.20.1, Java 21.
-- Standalone calculation test: `MendMathSelfTest` — 4 scenarios passed.
-- Resource JSON validation: passed.
-- Privacy source scan: no HTTP client, HWID, MachineGuid, MAC-address enumeration, or process execution references found in the Java/resources.
-- Gradle/Loom build: not run. This environment has no Gradle executable or cached Minecraft/Fabric artifacts, and cannot resolve the required Maven hosts. Therefore no installable `.jar` is claimed or included.
+- SwapPlanner self-test: 7 checks passed.
+- Gradle/Loom build: NOT completed. The build environment could not download the Fabric plugin,
+  so the Minecraft-facing code has not been compiled and no jar is included.
+- In-game behaviour: untested.
 
-To build in an environment with JDK 21, Gradle 9.8.2, and Maven access:
+Build: push this branch and download the jar from the Actions run or the Releases page.
 
-```bash
-gradle build
-```
-
-Expected output:
-
-```text
-build/libs/openmend-1.0.0.jar
-```
-
-A successful Gradle build is not a substitute for in-game validation. Test the controller, inventory clicks, GUI, Mod Menu entrypoint, HUD, and XP timing on Minecraft 1.21.11 before relying on it.
+## Changes
+- Silent (default), Direct and Visible swap modes; at most one mod action per client tick.
+- XP planner with Level, Lowest-first and Even distribution.
+- Per-server speed profiles and optional auto-slow.
+- Attack restores armor and pauses; resumes on a throw after an adjustable delay.
+- Idle re-equip (1.5-2 s); pauses if inventory space is short.
+- Plainer settings screen and HUD; new speed keybind.
+- Removed old options: only-after-mend, auto re-equip, hold-XP, combat safety.
+- Fixed 1.0.0 compile errors found by reading: missing HUD import, outdated mouse handler signatures.

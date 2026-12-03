@@ -35,14 +35,13 @@ public final class OpenMendHudEditScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, 0xCC080D14);
+        super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(font, title, width / 2, 20, 0xFFFFFFFF);
         graphics.drawCenteredString(font, "Drag the panel to reposition it. Position is saved locally.",
                 width / 2, 34, 0xFFB5C5D3);
-        int[] size = OpenMendHudOverlay.draw(graphics, Minecraft.getInstance(), config, true);
+        int[] size = OpenMendHudOverlay.draw(graphics, Minecraft.getInstance(), config);
         hudWidth = size[0];
         hudHeight = size[1];
-        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -50,7 +49,8 @@ public final class OpenMendHudEditScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) return true;
         double mouseX = event.x();
         double mouseY = event.y();
-        if (event.button() == 0 && mouseX >= config.hudX && mouseX <= config.hudX + hudWidth
+        int button = event.button();
+        if (button == 0 && mouseX >= config.hudX && mouseX <= config.hudX + hudWidth
                 && mouseY >= config.hudY && mouseY <= config.hudY + hudHeight) {
             dragging = true;
             dragOffsetX = (int) mouseX - config.hudX;
@@ -62,9 +62,12 @@ public final class OpenMendHudEditScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (dragging && event.button() == 0) {
-            config.hudX = Math.max(0, Math.min(width - hudWidth, (int) event.x() - dragOffsetX));
-            config.hudY = Math.max(0, Math.min(height - hudHeight, (int) event.y() - dragOffsetY));
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (dragging && button == 0) {
+            config.hudX = Math.max(0, Math.min(width - hudWidth, (int) mouseX - dragOffsetX));
+            config.hudY = Math.max(0, Math.min(height - hudHeight, (int) mouseY - dragOffsetY));
             config.save();
             return true;
         }

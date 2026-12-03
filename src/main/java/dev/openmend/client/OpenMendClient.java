@@ -17,6 +17,7 @@ public final class OpenMendClient implements ClientModInitializer {
     public static KeyMapping SETTINGS_KEY;
     public static KeyMapping PRESET_KEY;
     public static KeyMapping WEAR_ARMOR_KEY;
+    public static KeyMapping SPEED_KEY;
     public static KeyMapping.Category CATEGORY;
 
     @Override
@@ -31,6 +32,9 @@ public final class OpenMendClient implements ClientModInitializer {
                 "key.openmend.cycle_preset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
         WEAR_ARMOR_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.openmend.wear_armor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+
+        SPEED_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.openmend.cycle_speed", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY));
 
         MendingController.register();
         OpenMendHudOverlay.register();

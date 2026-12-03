@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, OpenMend-1.0.1]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.8.2
+
+      - name: Planner tests
+        run: sh tools/test-math.sh
 
       - name: Build
         shell: bash
@@ -45,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: openmend-jar
-          path: build/libs/openmend-1.0.0.jar
+          path: build/libs/openmend-1.0.1.jar
           if-no-files-found: error
 
       - name: Publish release with jar
@@ -53,6 +56,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" \
-            build/libs/openmend-1.0.0.jar \
-            --title "OpenMend 1.0.0 (build ${{ github.run_number }})" \
+            build/libs/openmend-1.0.1.jar \
+            --title "OpenMend 1.0.1 (build ${{ github.run_number }})" \
             --notes "Automated build from ${{ github.sha }}"

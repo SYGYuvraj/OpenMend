@@ -8,6 +8,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class OpenMendConfig {
@@ -19,20 +21,65 @@ public final class OpenMendConfig {
     public Preset preset = Preset.DURA_400;
     public int targetDurability = 400;
     public boolean requireMending = true;
-    public boolean onlyOnMend = true;
-    public boolean autoReEquip = true;
-    public boolean requireHoldingXp = true;
-    public boolean combatSafety = true;
     public int invOpenFlashMinMs = 120;
     public int invOpenFlashMaxMs = 200;
     public int invEquipMinMs = 80;
     public int invEquipMaxMs = 160;
     public boolean actionBarNotice = true;
     public boolean autoCapToXp = true;
-    public boolean instantSwap = true;
     public boolean showHud = true;
     public int hudX = 8;
     public int hudY = 8;
+    public boolean compactHud = false;
+    public boolean autoSlow = false;
+    public int idleTicks = 30;
+    public int resumeSeconds = 5;
+    public double xpPerBottle = 7.0;
+    public SwapPlanner.Distribution distribution = SwapPlanner.Distribution.LEVEL;
+    public Map<String, Profile> servers = new HashMap<>();
+
+    public enum SwapMode { SILENT, DIRECT, VISIBLE }
+
+    public static final class Profile {
+        public SwapMode mode = SwapMode.SILENT;
+        public int gapMin = 2;
+        public int gapMax = 2;
+
+        public int rollGap() {
+            return gapMax <= gapMin ? gapMin : ThreadLocalRandom.current().nextInt(gapMin, gapMax + 1);
+        }
+
+        public void cycleSpeed() {
+            int next = gapMin < 2 ? 2 : gapMin < 4 ? 4 : gapMin < 8 ? 8 : 1;
+            gapMin = next;
+            gapMax = next;
+        }
+
+        /** Moves one preset slower. Returns false when already at the slowest. */
+        public boolean stepSlower() {
+            if (gapMin >= 8) return false;
+            cycleSpeed();
+            return true;
+        }
+
+        public String speedLabel() {
+            if (gapMin != gapMax) return "Custom " + gapMin + "-" + gapMax + " ticks";
+            String name = switch (gapMin) {
+                case 1 -> "Fast"; case 2 -> "Normal"; case 4 -> "Safe"; case 8 -> "Slow"; default -> "Custom";
+            };
+            return name + " " + gapMin + (gapMin == 1 ? " tick" : " ticks");
+        }
+
+        private void sanitize() {
+            if (mode == null) mode = SwapMode.SILENT;
+            gapMin = Math.max(1, Math.min(20, gapMin));
+            gapMax = Math.max(gapMin, Math.min(20, gapMax));
+        }
+    }
+
+    public Profile profile(String server) {
+        return servers.computeIfAbsent(server, key -> new Profile());
+    }
 
     public enum Preset {
         DURA_400("Overall 400 Dura", 400),
@@ -121,18 +168,20 @@ public final class OpenMendConfig {
         preset = Preset.DURA_400;
         targetDurability = 400;
         requireMending = true;
-        onlyOnMend = true;
-        autoReEquip = true;
-        requireHoldingXp = true;
-        combatSafety = true;
         invOpenFlashMinMs = 120;
         invOpenFlashMaxMs = 200;
         invEquipMinMs = 80;
         invEquipMaxMs = 160;
         actionBarNotice = true;
         autoCapToXp = true;
-        instantSwap = true;
         showHud = true;
+        compactHud = false;
+        autoSlow = false;
+        idleTicks = 30;
+        resumeSeconds = 5;
+        xpPerBottle = 7.0;
+        distribution = SwapPlanner.Distribution.LEVEL;
+        servers.clear();
         hudX = 8;
         hudY = 8;
         save();
@@ -182,6 +231,13 @@ public final class OpenMendConfig {
         if (invEquipMinMs > invEquipMaxMs) {
             int swap = invEquipMinMs; invEquipMinMs = invEquipMaxMs; invEquipMaxMs = swap;
         }
+        idleTicks = Math.max(30, Math.min(40, idleTicks));
+        resumeSeconds = Math.max(2, Math.min(30, resumeSeconds));
+        if (!(xpPerBottle >= 3 && xpPerBottle <= 11)) xpPerBottle = 7.0;
+        if (distribution == null) distribution = SwapPlanner.Distribution.LEVEL;
+        if (servers == null) servers = new HashMap<>();
+        servers.values().removeIf(java.util.Objects::isNull);
+        servers.values().forEach(Profile::sanitize);
         hudX = Math.max(0, Math.min(10000, hudX));
         hudY = Math.max(0, Math.min(10000, hudY));
     }

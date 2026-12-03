@@ -1,151 +1,127 @@
 package dev.openmend.client.gui;
 
+import dev.openmend.client.MendingController;
 import dev.openmend.client.OpenMendClient;
 import dev.openmend.client.OpenMendConfig;
+import dev.openmend.client.SwapPlanner;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.Locale;
+import java.util.function.Supplier;
+
 public final class OpenMendConfigScreen extends Screen {
     private final Screen parent;
     private final OpenMendConfig config = OpenMendConfig.get();
+    private final boolean swapPage;
+    private int cell;
 
     public OpenMendConfigScreen(Screen parent) {
-        super(Component.literal("OpenMend Settings"));
+        this(parent, false);
+    }
+
+    private OpenMendConfigScreen(Screen parent, boolean swapPage) {
+        super(Component.literal(swapPage ? "OpenMend: Swapping" : "OpenMend: General"));
         this.parent = parent;
+        this.swapPage = swapPage;
     }
 
     @Override
     protected void init() {
-        int left = this.width / 2 - 155;
-        int width = 150;
-        int gap = 8;
-        int row = Math.max(17, Math.min(25, (Math.max(160, this.height - 100) - 20) / 9));
-        int contentHeight = row * 9 + 20;
-        int top = Math.max(55, (this.height - contentHeight) / 2 + 18);
-
-        add(left, top, width, "Enabled: " + onOff(config.enabled), this::toggleEnabled);
-        add(left + width + gap, top, width, "Preset: " + config.preset.label, this::cyclePreset);
-        add(left, top + row, width, "Target: " + config.targetDurability + " (±10)", this::changeTarget);
-        add(left + width + gap, top + row, width, "Require Mending: " + onOff(config.requireMending), b -> toggle(b, 0));
-        add(left, top + row * 2, width, "Only after mend: " + onOff(config.onlyOnMend), b -> toggle(b, 1));
-        add(left + width + gap, top + row * 2, width, "Auto re-equip: " + onOff(config.autoReEquip), b -> toggle(b, 2));
-        add(left, top + row * 3, width, "Hold XP bottle: " + onOff(config.requireHoldingXp), b -> toggle(b, 3));
-        add(left + width + gap, top + row * 3, width, "Combat safety: " + onOff(config.combatSafety), b -> toggle(b, 4));
-        add(left, top + row * 4, width, "XP auto-cap: " + onOff(config.autoCapToXp), b -> toggle(b, 5));
-        add(left + width + gap, top + row * 4, width, "Action notices: " + onOff(config.actionBarNotice), b -> toggle(b, 6));
-        add(left, top + row * 5, width, "HUD: " + onOff(config.showHud), b -> toggle(b, 7));
-        add(left + width + gap, top + row * 5, width, "Edit HUD position", b -> OpenMendClient.openHudEditor());
-        add(left, top + row * 6, width, "Instant swap: " + onOff(config.instantSwap), b -> toggle(b, 8));
-        add(left + width + gap, top + row * 6, width, "GUI open min: " + config.invOpenFlashMinMs, this::cycleOpenMin);
-        add(left, top + row * 7, width, "GUI open max: " + config.invOpenFlashMaxMs, this::cycleOpenMax);
-        add(left + width + gap, top + row * 7, width, "GUI equip min: " + config.invEquipMinMs, this::cycleEquipMin);
-        add(left, top + row * 8, width, "GUI equip max: " + config.invEquipMaxMs, this::cycleEquipMax);
-        add(left + width + gap, top + row * 8, width, "Reset defaults", b -> refreshAfterReset());
-        add(left, top + row * 9, width * 2 + gap, "Done", b -> onClose());
+        cell = 0;
+        if (swapPage) initSwapping(); else initGeneral();
+        int y = height - 28;
+        addRenderableWidget(Button.builder(Component.literal(swapPage ? "General" : "Swapping"),
+                b -> Minecraft.getInstance().setScreen(new OpenMendConfigScreen(parent, !swapPage)))
+                .bounds(width / 2 - 154, y, 150, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
+                .bounds(width / 2 + 4, y, 150, 20).build());
     }
 
-    private void add(int x, int y, int width, String label, java.util.function.Consumer<Button> action) {
-        addRenderableWidget(Button.builder(Component.literal(label), action::accept)
-                .bounds(x, y, width, 20).build());
+    private void initGeneral() {
+        option(() -> "Enabled: " + onOff(config.enabled), () -> config.enabled = !config.enabled);
+        option(() -> "Preset: " + config.preset.label, config::cyclePreset);
+        option(() -> "Target durability: " + config.targetDurability,
+                () -> config.setCustomDurability(config.targetDurability >= 590 ? 50 : config.targetDurability + 10));
+        option(() -> "Require Mending: " + onOff(config.requireMending),
+                () -> config.requireMending = !config.requireMending);
+        option(() -> "Limit goals to XP: " + onOff(config.autoCapToXp),
+                () -> config.autoCapToXp = !config.autoCapToXp);
+        option(() -> "Distribution: " + distributionLabel(), () -> {
+            SwapPlanner.Distribution[] values = SwapPlanner.Distribution.values();
+            config.distribution = values[(config.distribution.ordinal() + 1) % values.length];
+        });
+        option(() -> "Notices: " + onOff(config.actionBarNotice),
+                () -> config.actionBarNotice = !config.actionBarNotice);
+        option(() -> "HUD: " + (!config.showHud ? "Off" : config.compactHud ? "Compact" : "Full"), () -> {
+            if (!config.showHud) { config.showHud = true; config.compactHud = false; }
+            else if (!config.compactHud) config.compactHud = true;
+            else config.showHud = false;
+        });
+        option(() -> "Move HUD", OpenMendClient::openHudEditor);
+        option(() -> "Reset defaults", config::resetDefaults);
     }
 
-    private static String onOff(boolean value) { return value ? "ON" : "OFF"; }
-
-    private void toggleEnabled(Button button) {
-        config.enabled = !config.enabled;
-        config.save();
-        button.setMessage(Component.literal("Enabled: " + onOff(config.enabled)));
+    private void initSwapping() {
+        String server = MendingController.serverKey(Minecraft.getInstance());
+        Supplier<OpenMendConfig.Profile> p = () -> config.profile(server);
+        option(() -> "Mode: " + title(p.get().mode.name()), () -> {
+            OpenMendConfig.SwapMode[] values = OpenMendConfig.SwapMode.values();
+            p.get().mode = values[(p.get().mode.ordinal() + 1) % values.length];
+        });
+        option(() -> "Speed: " + p.get().speedLabel(), () -> p.get().cycleSpeed());
+        option(() -> "Min gap: " + p.get().gapMin + " ticks", () -> {
+            p.get().gapMin = p.get().gapMin >= p.get().gapMax ? 1 : p.get().gapMin + 1;
+        });
+        option(() -> "Max gap: " + p.get().gapMax + " ticks", () -> {
+            p.get().gapMax = p.get().gapMax >= 20 ? p.get().gapMin : p.get().gapMax + 1;
+        });
+        option(() -> "Auto-slow: " + onOff(config.autoSlow), () -> config.autoSlow = !config.autoSlow);
+        option(() -> String.format(Locale.ROOT, "Re-equip after idle: %.2f s", config.idleTicks / 20.0),
+                () -> config.idleTicks = config.idleTicks >= 40 ? 30 : config.idleTicks + 5);
+        option(() -> "Resume after attack: " + config.resumeSeconds + " s",
+                () -> config.resumeSeconds = config.resumeSeconds >= 30 ? 2 : config.resumeSeconds + 1);
+        option(() -> "Visible click delay: " + config.invEquipMinMs + "-" + config.invEquipMaxMs + " ms", () -> {
+            int next = config.invEquipMinMs >= 400 ? 40 : config.invEquipMinMs + 40;
+            config.setInvEquipRange(next, next + 80);
+        });
     }
 
-    private void cyclePreset(Button button) {
-        config.cyclePreset();
-        refresh(button);
+    /** Adds a button to a two-column grid. */
+    private void option(Supplier<String> label, Runnable action) {
+        int x = width / 2 - 154 + (cell % 2) * 158;
+        int y = 40 + (cell / 2) * 24;
+        cell++;
+        addRenderableWidget(Button.builder(Component.literal(label.get()), button -> {
+            action.run();
+            config.save();
+            if (Minecraft.getInstance().screen == this) rebuildWidgets();
+        }).bounds(x, y, 150, 20).build());
     }
 
-    private void changeTarget(Button button) {
-        int next = config.targetDurability + 10;
-        if (next > 590) next = 50;
-        config.setCustomDurability(next);
-        refresh(button);
-    }
-
-    private void toggle(Button button, int option) {
-        switch (option) {
-            case 0 -> config.requireMending = !config.requireMending;
-            case 1 -> config.onlyOnMend = !config.onlyOnMend;
-            case 2 -> config.autoReEquip = !config.autoReEquip;
-            case 3 -> config.requireHoldingXp = !config.requireHoldingXp;
-            case 4 -> config.combatSafety = !config.combatSafety;
-            case 5 -> config.autoCapToXp = !config.autoCapToXp;
-            case 6 -> config.actionBarNotice = !config.actionBarNotice;
-            case 7 -> config.showHud = !config.showHud;
-            case 8 -> config.instantSwap = !config.instantSwap;
-            default -> { return; }
-        }
-        config.save();
-        String prefix = switch (option) {
-            case 0 -> "Require Mending: "; case 1 -> "Only after mend: ";
-            case 2 -> "Auto re-equip: "; case 3 -> "Hold XP bottle: ";
-            case 4 -> "Combat safety: "; case 5 -> "XP auto-cap: ";
-            case 6 -> "Action notices: "; case 8 -> "Instant swap: "; default -> "HUD: ";
+    private String distributionLabel() {
+        return switch (config.distribution) {
+            case LEVEL -> "Level"; case LOWEST_FIRST -> "Lowest first"; case EVEN -> "Even";
         };
-        boolean value = switch (option) {
-            case 0 -> config.requireMending; case 1 -> config.onlyOnMend;
-            case 2 -> config.autoReEquip; case 3 -> config.requireHoldingXp;
-            case 4 -> config.combatSafety; case 5 -> config.autoCapToXp;
-            case 6 -> config.actionBarNotice; case 8 -> config.instantSwap; default -> config.showHud;
-        };
-        button.setMessage(Component.literal(prefix + onOff(value)));
     }
 
-    private void cycleOpenMin(Button button) {
-        int next = config.invOpenFlashMinMs + 10;
-        if (next > config.invOpenFlashMaxMs) next = 50;
-        config.setInvOpenFlashRange(next, config.invOpenFlashMaxMs);
-        button.setMessage(Component.literal("GUI open min: " + config.invOpenFlashMinMs));
+    private static String title(String name) {
+        return name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
-    private void cycleOpenMax(Button button) {
-        int next = config.invOpenFlashMaxMs + 10;
-        if (next > 1000) next = config.invOpenFlashMinMs;
-        config.setInvOpenFlashRange(config.invOpenFlashMinMs, next);
-        button.setMessage(Component.literal("GUI open max: " + config.invOpenFlashMaxMs));
-    }
-
-    private void cycleEquipMin(Button button) {
-        int next = config.invEquipMinMs + 10;
-        if (next > config.invEquipMaxMs) next = 20;
-        config.setInvEquipRange(next, config.invEquipMaxMs);
-        button.setMessage(Component.literal("GUI equip min: " + config.invEquipMinMs));
-    }
-
-    private void cycleEquipMax(Button button) {
-        int next = config.invEquipMaxMs + 10;
-        if (next > 1000) next = config.invEquipMinMs;
-        config.setInvEquipRange(config.invEquipMinMs, next);
-        button.setMessage(Component.literal("GUI equip max: " + config.invEquipMaxMs));
-    }
-
-    private void refreshAfterReset() {
-        config.resetDefaults();
-        if (this.minecraft != null) this.minecraft.setScreen(new OpenMendConfigScreen(parent));
-    }
-
-    private void refresh(Button ignored) {
-        if (this.minecraft != null) this.minecraft.setScreen(new OpenMendConfigScreen(parent));
-    }
+    private static String onOff(boolean value) { return value ? "On" : "Off"; }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, width, height, 0xD90B1018);
-        graphics.fill(width / 2 - 166, Math.max(15, height / 2 - 204),
-                width / 2 + 166, Math.min(height - 15, height / 2 + 204), 0xFF18212C);
-        graphics.drawCenteredString(font, title, width / 2, Math.max(22, height / 2 - 194), 0xFFFFFFFF);
-        graphics.drawCenteredString(font, "Local-only settings · No HWID · No network calls",
-                width / 2, Math.max(35, height / 2 - 178), 0xFF9FC7D8);
         super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(font, title, width / 2, 16, 0xFFFFFFFF);
+        if (swapPage) {
+            graphics.drawCenteredString(font, "Server: " + MendingController.serverKey(Minecraft.getInstance()),
+                    width / 2, 28, 0xFFAAAAAA);
+        }
     }
 
     @Override
